@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karaokê Batalha YouTube</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(circle at top,#2a144f,#05020a 70%);color:white;min-height:100vh;padding:24px}
+    .app{max-width:1100px;margin:auto}
+    .hero{text-align:center;margin-bottom:24px}
+    .hero h1{font-size:42px;margin:0 0 8px;color:#ffd447;text-shadow:0 0 18px rgba(255,212,71,.55)}
+    .hero p{margin:0;color:#d9cdfc}
+    .card{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(12px);margin-bottom:18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+    label{display:block;font-weight:bold;margin-bottom:8px;color:#ffe897}
+    input,select{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:white;outline:none;font-size:16px}
+    button{border:0;border-radius:14px;padding:13px 18px;font-weight:800;cursor:pointer;color:#210029;background:linear-gradient(135deg,#ffd447,#ff6bd6);box-shadow:0 8px 24px rgba(255,107,214,.28);font-size:16px}
+    button.secondary{background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.28)}
+    button.danger{background:linear-gradient(135deg,#ff4b4b,#ff9b4b);color:white}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+    .hidden{display:none!important}
+    .status{font-size:22px;font-weight:900;text-align:center;margin-bottom:16px}
+    .player-now{font-size:28px;color:#71f6ff;text-shadow:0 0 12px rgba(113,246,255,.5);text-align:center;margin:8px 0 18px}
+    .videoBox{position:relative;width:100%;aspect-ratio:16/9;background:#111;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.2);margin-top:16px}
+    iframe{width:100%;height:100%;border:0}
+    .fallback{text-align:center;padding:18px;background:rgba(255,255,255,.1);border-radius:18px;margin-top:12px;color:#f2eaff}
+    table{width:100%;border-collapse:collapse;overflow:hidden;border-radius:16px}
+    th,td{padding:12px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)}
+    th{color:#ffd447;background:rgba(0,0,0,.25)}
+    .scoreBig{font-size:58px;font-weight:900;text-align:center;color:#ffd447;text-shadow:0 0 22px rgba(255,212,71,.65);margin:18px 0}
+    .winner{text-align:center;font-size:34px;font-weight:900;color:#71ff9d;text-shadow:0 0 18px rgba(113,255,157,.6);margin-top:20px}
+    .badge{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(255,212,71,.16);color:#ffd447;border:1px solid rgba(255,212,71,.35);font-weight:bold}
+    .effects{position:fixed;pointer-events:none;inset:0;overflow:hidden;z-index:20}
+    .pop{position:absolute;font-size:34px;animation:fly 1.4s ease-out forwards}
+    @keyframes fly{from{transform:translateY(0) scale(.7) rotate(0deg);opacity:1}to{transform:translateY(-160px) scale(1.8) rotate(35deg);opacity:0}}
+    @media(max-width:700px){body{padding:12px}.hero h1{font-size:30px}.player-now{font-size:22px}th,td{padding:8px;font-size:13px}}
+  </style>
+</head>
+<body>
+  <div class="effects" id="effects"></div>
+  <div class="app">
+    <div class="hero">
+      <h1>🎤 Karaokê Batalha</h1>
+      <p>Até 5 jogadores, 5 rodadas, nota aleatória de 1.0 até 10.0.</p>
+    </div>
+
+    <section id="setup" class="card">
+      <h2>Configurar Combate</h2>
+      <div class="grid">
+        <div>
+          <label>Quantidade de jogadores</label>
+          <select id="numPlayers">
+            <option value="2">2 jogadores</option>
+            <option value="3">3 jogadores</option>
+            <option value="4">4 jogadores</option>
+            <option value="5">5 jogadores</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions"><button onclick="createNameFields()">Continuar</button></div>
+    </section>
+
+    <section id="names" class="card hidden">
+      <h2>Nomes dos jogadores</h2>
+      <div id="nameFields" class="grid"></div>
+      <div class="actions">
+        <button onclick="startBattle()">Começar batalha</button>
+        <button class="secondary" onclick="backToSetup()">Voltar</button>
+      </div>
+    </section>
+
+    <section id="battle" class="hidden">
+      <div class="card">
+        <div class="status"><span class="badge" id="roundText">Rodada 1/5</span></div>
+        <div class="player-now" id="turnText">Vez do jogador</div>
+
+        <label>Cole o link compartilhado do YouTube</label>
+        <input id="youtubeLink" type="text" placeholder="https://youtu.be/... ou https://www.youtube.com/watch?v=..." />
+        <div class="actions">
+          <button onclick="loadVideo()">Carregar vídeo</button>
+          <button class="secondary" onclick="openYoutube()">Abrir no YouTube</button>
+          <button class="danger" id="scoreBtn" onclick="giveScore()" disabled>Dar nota</button>
+        </div>
+
+        <div id="videoArea" class="videoBox hidden"></div>
+        <div id="fallback" class="fallback hidden">
+          Se aparecer erro 153, o YouTube bloqueou esse vídeo dentro do player. Clique em <b>Abrir no YouTube</b>, cante por lá e volte aqui para clicar em <b>Dar nota</b>.
+        </div>
+        <div id="lastScore" class="scoreBig hidden"></div>
+      </div>
+
+      <div class="card">
+        <h2>Placar</h2>
+        <div id="scoreboard"></div>
+      </div>
+    </section>
+
+    <section id="final" class="card hidden">
+      <h2>Resultado Final</h2>
+      <div id="finalBoard"></div>
+      <div id="winner" class="winner"></div>
+      <div class="actions"><button onclick="resetAll()">Jogar novamente</button></div>
+    </section>
+  </div>
+
+  <script>
+    const TOTAL_ROUNDS = 5;
+    let players = [];
+    let round = 1;
+    let turn = 0;
+
+    function show(id){document.getElementById(id).classList.remove('hidden')}
+    function hide(id){document.getElementById(id).classList.add('hidden')}
+
+    function createNameFields(){
+      const qtd = Number(document.getElementById('numPlayers').value);
+      const box = document.getElementById('nameFields');
+      box.innerHTML = '';
+      for(let i=0;i<qtd;i++){
+        const div = document.createElement('div');
+        div.innerHTML = '<label>Jogador '+(i+1)+'</label><input id="p'+i+'" type="text" placeholder="Nome do jogador '+(i+1)+'">';
+        box.appendChild(div);
+      }
+      hide('setup'); show('names');
+    }
+
+    function backToSetup(){hide('names');show('setup')}
+
+    function startBattle(){
+      const qtd = Number(document.getElementById('numPlayers').value);
+      players = [];
+      for(let i=0;i<qtd;i++){
+        const input = document.getElementById('p'+i);
+        const name = input.value.trim() || 'Jogador '+(i+1);
+        players.push({name:name,total:0,rounds:[]});
+      }
+      round = 1; turn = 0;
+      hide('names'); hide('final'); show('battle');
+      updateTurn(); renderScoreboard();
+    }
+
+    function extractVideoId(url){
+      try{
+        const u = new URL(url.trim());
+        if(u.hostname.includes('youtu.be')) return u.pathname.replace('/','').split('?')[0];
+        if(u.hostname.includes('youtube.com')){
+          if(u.pathname.includes('/shorts/')) return u.pathname.split('/shorts/')[1].split('/')[0];
+          if(u.pathname.includes('/embed/')) return u.pathname.split('/embed/')[1].split('/')[0];
+          return u.searchParams.get('v');
+        }
+      }catch(e){}
+      return '';
+    }
+
+    function loadVideo(){
+      const link = document.getElementById('youtubeLink').value.trim();
+      const id = extractVideoId(link);
+      if(!id){alert('Cole um link válido do YouTube.');return;}
+      const embed = 'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&modestbranding=1';
+      const area = document.getElementById('videoArea');
+      area.innerHTML = '<iframe src="'+embed+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      show('videoArea'); show('fallback'); hide('lastScore');
+      document.getElementById('scoreBtn').disabled = false;
+    }
+
+    function openYoutube(){
+      const link = document.getElementById('youtubeLink').value.trim();
+      const id = extractVideoId(link);
+      if(!id){alert('Cole primeiro o link do YouTube.');return;}
+      window.open('https://www.youtube.com/watch?v='+id,'_blank','noopener,noreferrer');
+      document.getElementById('scoreBtn').disabled = false;
+    }
+
+    function randomScore(){return Math.round((Math.random()*9+1)*10)/10}
+
+    function giveScore(){
+      const score = randomScore();
+      players[turn].rounds.push(score);
+      players[turn].total += score;
+      const last = document.getElementById('lastScore');
+      last.textContent = 'Nota: '+score.toFixed(1);
+      show('lastScore');
+      effects(score);
+      renderScoreboard();
+      setTimeout(function(){
+        turn++;
+        if(turn >= players.length){turn = 0; round++;}
+        if(round > TOTAL_ROUNDS){finishBattle();} else {updateTurn();}
+      },900);
+    }
+
+    function updateTurn(){
+      document.getElementById('roundText').textContent = 'Rodada '+round+'/'+TOTAL_ROUNDS;
+      document.getElementById('turnText').textContent = 'Vez de '+players[turn].name;
+      document.getElementById('youtubeLink').value = '';
+      document.getElementById('videoArea').innerHTML = '';
+      hide('videoArea'); hide('fallback'); hide('lastScore');
+      document.getElementById('scoreBtn').disabled = true;
+    }
+
+    function renderScoreboard(){
+      let html = '<table><thead><tr><th>Jogador</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th><th>Total</th></tr></thead><tbody>';
+      players.forEach(function(p){
+        html += '<tr><td>'+escapeHtml(p.name)+'</td>';
+        for(let i=0;i<TOTAL_ROUNDS;i++){
+          html += '<td>'+(p.rounds[i] ? p.rounds[i].toFixed(1) : '-')+'</td>';
+        }
+        html += '<td><b>'+p.total.toFixed(1)+'</b></td></tr>';
+      });
+      html += '</tbody></table>';
+      document.getElementById('scoreboard').innerHTML = html;
+    }
+
+    function finishBattle(){
+      hide('battle'); show('final');
+      const sorted = players.slice().sort(function(a,b){return b.total-a.total});
+      let html = '<table><thead><tr><th>Posição</th><th>Jogador</th><th>Total</th></tr></thead><tbody>';
+      sorted.forEach(function(p,i){
+        html += '<tr><td>'+(i+1)+'º</td><td>'+escapeHtml(p.name)+'</td><td><b>'+p.total.toFixed(1)+'</b></td></tr>';
+      });
+      html += '</tbody></table>';
+      document.getElementById('finalBoard').innerHTML = html;
+      const max = Math.max.apply(null, players.map(function(p){return p.total}));
+      const winners = players.filter(function(p){return p.total === max}).map(function(p){return p.name});
+      document.getElementById('winner').textContent = winners.length > 1 ? '🏆 Empate: '+winners.join(', ') : '🏆 Campeão do combate: '+winners[0];
+      effects(10);
+    }
+
+    function resetAll(){players=[];round=1;turn=0;hide('battle');hide('final');show('setup')}
+
+    function effects(score){
+      const emojis = score >= 10 ? ['🏆','👑','⭐','🎤'] : score >= 7 ? ['🌍','✨','🔥','🎶'] : score >= 6 ? ['⭐','✨','🎵'] : ['🎵','💫'];
+      const layer = document.getElementById('effects');
+      for(let i=0;i<26;i++){
+        const s = document.createElement('span');
+        s.className = 'pop';
+        s.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+        s.style.left = Math.random()*100+'vw';
+        s.style.top = (50+Math.random()*45)+'vh';
+        s.style.animationDelay = Math.random()*.25+'s';
+        layer.appendChild(s);
+        setTimeout(function(){s.remove()},1800);
+      }
+    }
+
+    function escapeHtml(text){
+      return String(text).replace(/[&<>'"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]});
+    }
+  </script>
+</body>
+</html>
